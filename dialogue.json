@@ -1,0 +1,358 @@
+{
+  "levels": [
+    {
+      "name": "The Warm-Up",
+      "flavor": "A friendly face to ease you in...",
+      "enemy": "Mat",
+      "diff": "Easy",
+      "bg": [15, 10, 25],
+      "audio_file": "",
+      "dialogue_pre": [
+        "Mat: Yo! You actually showed up. Respect.",
+        "You: Did you think I wouldn't?",
+        "Mat: Honestly? Little bit. Alright, let's see what you've got.",
+        "Mat: Don't hold back — I wanna see your real rhythm.",
+        "You: You asked for it."
+      ],
+      "dialogue_post_win": [
+        "Mat: Okay okay okay. That was actually clean.",
+        "You: Told you.",
+        "Mat: Don't get cocky. There are people WAY scarier than me up ahead.",
+        "You: Noted. Who's next?",
+        "Mat: You'll see. Just... keep practicing those lanes."
+      ],
+      "dialogue_post_lose": [
+        "Mat: Hey, hey — breathe. First time's always rough.",
+        "You: I had it and then I just... lost the beat.",
+        "Mat: That's the game. Try again. I'm not going anywhere.",
+        "You: Yeah. Again."
+      ]
+    },
+    {
+      "name": "Adventure Time",
+      "flavor": "Mathematical! Two vs one — can you keep up?",
+      "enemy": "Fin and Jake",
+      "diff": "Easy",
+      "bg": [10, 30, 15],
+      "audio_file": "",
+      "dialogue_pre": [
+        "Fin and Jake: ALGEBRAIC! A challenger!",
+        "You: Two of you? That's not really fair.",
+        "Jake: Don't sweat it dude, we share the beat.",
+        "Fin: Besides, losing to us would be totally NOT heroic.",
+        "You: Heroic? That's a weird way to frame a rhythm battle.",
+        "Fin: Everything is a battle if you're brave enough!",
+        "You: ...Alright. Let's go."
+      ],
+      "dialogue_post_win": [
+        "Fin: WHOA. You actually beat us!",
+        "Jake: Okay, I respect that. Mad respect.",
+        "You: The two-voice rhythm thing almost got me in the middle section.",
+        "Jake: Yeah that's kinda our thing. You adapted fast though.",
+        "Fin: You're pretty heroic, not gonna lie.",
+        "You: I'll take it."
+      ],
+      "dialogue_post_lose": [
+        "Jake: Aww man, don't feel bad.",
+        "Fin: You almost had us in the third section!",
+        "You: Almost doesn't cut it.",
+        "Jake: It does when you're learning. Try again!",
+        "You: Fine. One more round."
+      ]
+    },
+    {
+      "name": "Pilgrim's Road",
+      "flavor": "He came from humble origins. Don't underestimate him.",
+      "enemy": "Scott",
+      "diff": "Medium",
+      "bg": [20, 15, 35],
+      "audio_file": "",
+      "dialogue_pre": [
+        "Scott: Another one who thinks this is easy.",
+        "You: I don't think it's easy. I think I'm ready.",
+        "Scott: There's a difference between confidence and delusion.",
+        "You: Which one are you performing right now?",
+        "Scott: ...",
+        "Scott: Okay. I like you already. Let's see if your hands match your mouth.",
+        "You: Watch closely."
+      ],
+      "dialogue_post_win": [
+        "Scott: Hm. You read my patterns faster than most.",
+        "You: You telegraph your bursts. Right side first, always.",
+        "Scott: Nobody's ever told me that.",
+        "You: Because nobody was watching closely enough.",
+        "Scott: Fair. You've earned the next stage. Don't waste it.",
+        "You: I won't."
+      ],
+      "dialogue_post_lose": [
+        "Scott: The burst patterns caught you, right?",
+        "You: Right in the third wave. I wasn't ready for the speed shift.",
+        "Scott: That's the lesson. Adapt or fall behind.",
+        "You: I'll adapt.",
+        "Scott: I know you will. That's why I'm still here."
+      ]
+    },
+    {
+      "name": "Infinity",
+      "flavor": "The strongest. Or so he claims.",
+      "enemy": "Gojo",
+      "diff": "Medium",
+      "bg": [5, 5, 40],
+      "audio_file": "",
+      "dialogue_pre": [
+        "Gojo: Oh wow, you actually made it this far?",
+        "You: Did everyone think I'd fail?",
+        "Gojo: Not fail. Just... not make it THIS far. There's a difference.",
+        "Gojo: I'm Gojo. The strongest. Just so you know what you're up against.",
+        "You: Strongest doesn't mean unbeatable.",
+        "Gojo: Nobody's proven that yet.",
+        "You: First time for everything."
+      ],
+      "dialogue_post_win": [
+        "Gojo: ...",
+        "Gojo: Okay that was actually kind of impressive.",
+        "You: Just kind of?",
+        "Gojo: Don't push it. You got through my infinity pattern. That almost never happens.",
+        "You: Infinity has gaps if you know where to look.",
+        "Gojo: Ha. You know what? I think I actually like you.",
+        "You: Don't get too attached. I've got more stages to clear."
+      ],
+      "dialogue_post_lose": [
+        "Gojo: The infinity lanes are rough the first time.",
+        "You: I couldn't find the gap in your pattern.",
+        "Gojo: Most people can't. But you got close.",
+        "You: Close isn't good enough.",
+        "Gojo: No. But it means you're learning. Try again."
+      ]
+    },
+    {
+      "name": "Plus Ultra",
+      "flavor": "He never gives up. Will you?",
+      "enemy": "Itadori",
+      "diff": "Medium",
+      "bg": [40, 10, 10],
+      "audio_file": "",
+      "dialogue_pre": [
+        "Itadori: You've made it this far — that's seriously impressive!",
+        "You: Thanks. You're... surprisingly enthusiastic.",
+        "Itadori: Of course! This is a real battle! I have to go all out!",
+        "You: Even against someone you just met?",
+        "Itadori: ESPECIALLY against someone I just met! That's how you grow!",
+        "You: I can respect that energy.",
+        "Itadori: Plus Ultra, right? Let's GO!"
+      ],
+      "dialogue_post_win": [
+        "Itadori: AMAZING! You beat me!",
+        "You: You hit hard in the alternating sections.",
+        "Itadori: I always go for intensity over precision. It's kind of my weakness.",
+        "You: I noticed. I played the gaps.",
+        "Itadori: That's smart. I need to learn that...",
+        "You: You'll get there. You've got the drive for it.",
+        "Itadori: Thanks! You too! Keep going — there are scarier people ahead!"
+      ],
+      "dialogue_post_lose": [
+        "Itadori: Hey! Don't give up! That's literally my whole thing!",
+        "You: I lost focus on the alternating section.",
+        "Itadori: It speeds up right in the middle! Super sneaky!",
+        "You: Yeah I felt it too late.",
+        "Itadori: Try again! You've got this — I believe in you!",
+        "You: ...That actually helps. Okay. One more time."
+      ]
+    },
+    {
+      "name": "Star Platinum",
+      "flavor": "ORA ORA ORA.",
+      "enemy": "Jotaro",
+      "diff": "Hard",
+      "bg": [10, 20, 40],
+      "audio_file": "",
+      "dialogue_pre": [
+        "Jotaro: ...",
+        "You: Are you going to say anything?",
+        "Jotaro: Good grief. Another one.",
+        "You: I'll take that as a hello.",
+        "Jotaro: You've beaten everyone before me. That's... not nothing.",
+        "You: Thank you?",
+        "Jotaro: Don't thank me yet. I don't lose.",
+        "You: There's a first time for everything.",
+        "Jotaro: Yare yare daze. Let's get this over with."
+      ],
+      "dialogue_post_win": [
+        "Jotaro: ...",
+        "Jotaro: Good grief.",
+        "You: Is that a compliment?",
+        "Jotaro: Coming from me? Yes.",
+        "You: The chaos pattern in the last third almost broke me.",
+        "Jotaro: Almost. But you held. That matters.",
+        "Jotaro: You've got what it takes. Don't let it go to your head.",
+        "You: I'll try."
+      ],
+      "dialogue_post_lose": [
+        "Jotaro: You held together longer than most.",
+        "You: The chaos pattern. I couldn't parse it fast enough.",
+        "Jotaro: It's designed to overwhelm pattern recognition. You need instinct.",
+        "You: Instinct. Not analysis.",
+        "Jotaro: Exactly. Try again when you're ready.",
+        "You: I'm ready now.",
+        "Jotaro: ...Good."
+      ]
+    },
+    {
+      "name": "Za Warudo",
+      "flavor": "Time stops for no one. Except him.",
+      "enemy": "Dio",
+      "diff": "Hard",
+      "bg": [35, 25, 5],
+      "audio_file": "",
+      "dialogue_pre": [
+        "Dio: You dare challenge ME?",
+        "You: Every single time.",
+        "Dio: I am DIO. I am beyond your comprehension.",
+        "You: You're a rhythm opponent. I comprehend you just fine.",
+        "Dio: INSOLENT! When I'm done with you, you'll understand the gap between us!",
+        "You: The only gap I see is in your beat pattern. Let's go.",
+        "Dio: ZA WARUDO!"
+      ],
+      "dialogue_post_win": [
+        "Dio: IMPOSSIBLE! This... cannot be!",
+        "You: And yet.",
+        "Dio: How did you break through the time stop pattern?!",
+        "You: You pause before every burst. Every single time.",
+        "Dio: A... tell. I have a tell.",
+        "You: Everyone does.",
+        "Dio: ..I will remember this.",
+        "You: So will I."
+      ],
+      "dialogue_post_lose": [
+        "Dio: As expected. You are beneath me.",
+        "You: The time stop pattern — the rhythm drops out before each burst.",
+        "Dio: And you couldn't adapt. Pathetic.",
+        "You: I'll adapt.",
+        "Dio: You think you can beat me? Laughable.",
+        "You: Watch me.",
+        "Dio: ...",
+        "Dio: I'll be waiting."
+      ]
+    },
+    {
+      "name": "Killer Queen",
+      "flavor": "He erases mistakes. Don't make any.",
+      "enemy": "Kira",
+      "diff": "Hard",
+      "bg": [30, 10, 30],
+      "audio_file": "",
+      "dialogue_pre": [
+        "Kira: I just want to live a quiet life.",
+        "You: Then why are you here?",
+        "Kira: Because you keep showing up. And I dislike... disruptions.",
+        "You: Sorry to disrupt you.",
+        "Kira: Are you? You don't look sorry.",
+        "You: I'm not.",
+        "Kira: Killer Queen has already touched the first note.",
+        "You: Then I'd better start hitting them."
+      ],
+      "dialogue_post_win": [
+        "Kira: ...",
+        "You: You telegraph your secondary explosion with a half-beat pause.",
+        "Kira: You noticed that.",
+        "You: It's subtle. But it's there.",
+        "Kira: I've never had to refine that. No one's ever gotten this far.",
+        "You: Until now.",
+        "Kira: This is... irritating.",
+        "You: I'll take that as a win."
+      ],
+      "dialogue_post_lose": [
+        "Kira: The secondary pattern erased you.",
+        "You: Right when I thought I had it mapped.",
+        "Kira: That's the point. The second explosion overwrites your expectations.",
+        "You: I need to stop predicting and start reacting.",
+        "Kira: Perhaps. But reacting alone won't be enough.",
+        "You: I'll figure it out.",
+        "Kira: Quietly, I hope."
+      ]
+    },
+    {
+      "name": "Static Resonance",
+      "flavor": "He controls the signal. Don't let the static win.",
+      "enemy": "Vox",
+      "diff": "Hard",
+      "bg": [5, 25, 40],
+      "audio_file": "",
+      "dialogue_pre": [
+        "Vox: Well well well. Look who made it to the broadcast.",
+        "You: This is just a game to you.",
+        "Vox: Everything is a broadcast, darling. And right now? You're on MY channel.",
+        "You: Then let's change the channel.",
+        "Vox: Ha. Bold. I like bold. It makes the static so much more satisfying.",
+        "You: Less talking. More playing.",
+        "Vox: Your funeral. Rolling in five, four, three..."
+      ],
+      "dialogue_post_win": [
+        "Vox: ...Technical difficulties.",
+        "You: Your signal dropped in the chaos section.",
+        "Vox: I was TESTING you with that section!",
+        "You: Sure you were.",
+        "Vox: You've got nerve. I'll give you that.",
+        "You: I've also got the win.",
+        "Vox: ...This broadcast is over.",
+        "You: Good."
+      ],
+      "dialogue_post_lose": [
+        "Vox: And that's a wrap, sweetheart.",
+        "You: The static sections cut my visual tracking.",
+        "Vox: That's the POINT. When you can't see the pattern, you rely on memory.",
+        "You: I need to memorize the chaos layout.",
+        "Vox: Or... learn to feel the beat underneath the noise.",
+        "You: ..That's actually useful advice.",
+        "Vox: Don't tell anyone. Try again."
+      ]
+    },
+    {
+      "name": "The Final Frequency",
+      "flavor": "Who is this? Nobody knows.",
+      "enemy": "???",
+      "diff": "Insane",
+      "bg": [5, 5, 5],
+      "audio_file": "",
+      "dialogue_pre": [
+        "???: ...",
+        "You: Who are you?",
+        "???: Does it matter?",
+        "You: Kind of, yeah.",
+        "???: I am the pattern at the end of all patterns.",
+        "You: That's extremely dramatic.",
+        "???: You've beaten everyone. You've learned everything.",
+        "???: Now we find out if it was enough.",
+        "You: Enough for what?",
+        "???: To beat me.",
+        "You: ...",
+        "You: Let's find out."
+      ],
+      "dialogue_post_win": [
+        "???: ...",
+        "???: So you're the one.",
+        "You: The one what?",
+        "???: The one who actually finishes.",
+        "You: Was this a test?",
+        "???: Everything is a test. You passed.",
+        "You: Who ARE you?",
+        "???: Someone who's been watching since the beginning.",
+        "???: You've earned your answer. But not yet.",
+        "You: ...",
+        "???: See you on the next frequency.",
+        "You: I'll be there."
+      ],
+      "dialogue_post_lose": [
+        "???: The final pattern isn't about skill.",
+        "You: Then what's it about?",
+        "???: Surrender.",
+        "You: I don't surrender.",
+        "???: Then you understand why you'll try again.",
+        "You: ...",
+        "???: The frequency never stops. Neither do you.",
+        "You: One more time.",
+        "???: I know."
+      ]
+    }
+  ]
+}
