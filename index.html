@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BEATSTRIKE</title>
+  <style>
+    :root { --ink: #f7f4ea; --muted: #b7becd; --panel: rgba(15, 20, 34, .88); --gold: #ffd85e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #080c16; color: var(--ink); font-family: Georgia, serif; display: grid; place-items: center; overflow: hidden; }
+    #game { position: relative; width: min(100vw, 960px); height: min(100vh, 540px); overflow: hidden; background: #0c111b; border: 1px solid #303a55; box-shadow: 0 20px 80px rgba(0, 0, 0, .55); }
+    canvas { display: block; width: 100%; height: 100%; }
+    .screen { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: linear-gradient(145deg, rgba(8, 12, 22, .78), rgba(14, 20, 36, .91)); }
+    .hidden { display: none; }
+    .menu-panel { width: min(90%, 500px); padding: 24px; background: var(--panel); border: 1px solid rgba(255, 216, 94, .5); box-shadow: 0 16px 40px rgba(0, 0, 0, .35); }
+    h1 { margin: 0; font-size: clamp(3rem, 9vw, 5.5rem); letter-spacing: .08em; color: var(--gold); text-shadow: 0 0 24px rgba(255, 216, 94, .35); }
+    h2 { margin: 0 0 8px; color: var(--gold); }
+    p { color: var(--muted); }
+    button { border: 1px solid var(--gold); background: #18223a; color: var(--ink); padding: 12px 18px; font: inherit; cursor: pointer; }
+    button:hover, button:focus-visible { background: #283653; outline: 2px solid var(--gold); }
+    .character-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 16px 0; }
+    .character { width: 150px; height: 150px; object-fit: contain; background: rgba(255,255,255,.04); border: 1px solid #65708a; }
+    .arrow { width: 42px; height: 42px; padding: 0; font-family: sans-serif; font-size: 1.5rem; }
+    .controls { font-size: .9rem; }
+    #hud { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; padding: 14px 18px; pointer-events: none; font-family: sans-serif; font-weight: bold; text-shadow: 0 2px 4px #000; }
+    #feedback { position: absolute; inset: 43% 0 auto; text-align: center; color: var(--gold); font: bold 2rem sans-serif; opacity: 0; pointer-events: none; }
+    #lane-buttons { position: absolute; left: 0; right: 0; bottom: 4px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 8px; }
+    .lane-button { height: 44px; padding: 0; opacity: .72; font: bold 1.15rem sans-serif; }
+    @media (max-width: 600px) { #game { width: 100vw; height: 100vh; border: 0; } .menu-panel { padding: 18px; } .character { width: 120px; height: 120px; } .controls { font-size: .78rem; } }
+  </style>
+</head>
+<body>
+  <main id="game">
+    <canvas id="stage" width="960" height="540" aria-label="BEATSTRIKE rhythm game"></canvas>
+    <section id="menu" class="screen">
+      <div class="menu-panel">
+        <h1>BEATSTRIKE</h1>
+        <p>Catch the beat before it breaks.</p>
+        <div class="character-row">
+          <button class="arrow" id="previous" aria-label="Previous fighter">&lt;</button>
+          <img class="character" id="character" alt="Selected fighter">
+          <button class="arrow" id="next" aria-label="Next fighter">&gt;</button>
+        </div>
+        <h2 id="fighter-name"></h2>
+        <button id="start">START BEAT</button>
+        <p class="controls">Use A S D F, arrow keys, or tap the lane buttons.</p>
+      </div>
+    </section>
+    <section id="game-over" class="screen hidden">
+      <div class="menu-panel">
+        <h2>BEAT DROPPED</h2>
+        <p id="final-score"></p>
+        <p id="best-combo"></p>
+        <button id="restart">PLAY AGAIN</button>
+      </div>
+    </section>
+    <div id="hud" class="hidden"><span id="score">Score: 0</span><span id="combo">Combo: x0</span><span id="misses">Misses: 0/5</span></div>
+    <div id="feedback"></div>
+    <div id="lane-buttons" class="hidden"><button class="lane-button" data-lane="0">A</button><button class="lane-button" data-lane="1">S</button><button class="lane-button" data-lane="2">D</button><button class="lane-button" data-lane="3">F</button></div>
+  </main>
+  <script>
+    const canvas = document.querySelector('#stage');
+    const ctx = canvas.getContext('2d');
+    const menu = document.querySelector('#menu');
+    const gameOver = document.querySelector('#game-over');
+    const hud = document.querySelector('#hud');
+    const laneButtons = document.querySelector('#lane-buttons');
+    const fighters = [
+      { name: 'Gojo', image: 'assets/Gojo.png' },
+      { name: 'Itadori', image: 'assets/Itadori idle.png' },
+      { name: 'Mat', image: 'assets/Mat idle.png' },
+      { name: 'Vox', image: 'assets/Vox idle.png' }
+    ];
+    const colors = ['#ff5a5a', '#5ab4ff', '#78ff78', '#ffc85a'];
+    const keys = { a: 0, s: 1, d: 2, f: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
+    const state = { mode: 'menu', fighter: 0, notes: [], score: 0, combo: 0, maxCombo: 0, misses: 0, spawn: .8, last: 0, feedback: 0 };
+    const character = document.querySelector('#character');
+    const fighterName = document.querySelector('#fighter-name');
+
+    function updateFighter() {
+      const fighter = fighters[state.fighter];
+      character.src = fighter.image;
+      fighterName.textContent = fighter.name;
+    }
+    function startGame() {
+      Object.assign(state, { mode: 'playing', notes: [], score: 0, combo: 0, maxCombo: 0, misses: 0, spawn: .8 });
+      menu.classList.add('hidden'); gameOver.classList.add('hidden'); hud.classList.remove('hidden'); laneButtons.classList.remove('hidden');
+    }
+    function endGame() {
+      state.mode = 'game-over'; hud.classList.add('hidden'); laneButtons.classList.add('hidden'); gameOver.classList.remove('hidden');
+      document.querySelector('#final-score').textContent = `Final score: ${state.score}`;
+      document.querySelector('#best-combo').textContent = `Best combo: x${state.maxCombo}`;
+    }
+    function spawnNote() {
+      const lane = Math.floor(Math.random() * 4);
+      state.notes.push({ lane, y: -20, speed: 260 + Math.random() * 160 });
+    }
+    function hit(lane) {
+      let best = null;
+      for (const note of state.notes) {
+        if (note.lane === lane) {
+          const distance = Math.abs(note.y - 470);
+          if (distance <= 42 && (!best || distance < best.distance)) best = { note, distance };
+        }
+      }
+      if (best) {
+        state.notes.splice(state.notes.indexOf(best.note), 1); state.combo++; state.maxCombo = Math.max(state.maxCombo, state.combo);
+        state.score += best.distance <= 18 ? 210 : 160; showFeedback(state.combo >= 3 ? 'PERFECT' : 'NICE');
+      } else { state.combo = 0; showFeedback('MISS'); }
+    }
+    function showFeedback(text) { const feedback = document.querySelector('#feedback'); feedback.textContent = text; feedback.style.opacity = 1; state.feedback = .3; }
+    function update(dt) {
+      if (state.mode !== 'playing') return;
+      state.spawn -= dt;
+      if (state.spawn <= 0) { spawnNote(); state.spawn = Math.max(.35, 1.1 - Math.min(state.score / 1500, .5)); }
+      for (const note of [...state.notes]) { note.y += note.speed * dt; if (note.y > 512) { state.notes.splice(state.notes.indexOf(note), 1); state.combo = 0; state.misses++; if (state.misses >= 5) endGame(); } }
+      if (state.feedback > 0) { state.feedback -= dt; document.querySelector('#feedback').style.opacity = Math.max(0, state.feedback / .3); }
+      document.querySelector('#score').textContent = `Score: ${state.score}`; document.querySelector('#combo').textContent = `Combo: x${state.combo}`; document.querySelector('#misses').textContent = `Misses: ${state.misses}/5`;
+    }
+    function draw() {
+      ctx.fillStyle = '#0c111b'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (let lane = 0; lane < 4; lane++) { const x = lane * 240; ctx.strokeStyle = '#29354f'; ctx.strokeRect(x, 0, 240, 540); ctx.fillStyle = '#18223a'; ctx.fillRect(x + 10, 460, 220, 20); ctx.strokeStyle = colors[lane]; ctx.strokeRect(x + 10, 460, 220, 20); }
+      ctx.fillStyle = '#ffd85e'; ctx.fillRect(0, 470, 960, 4);
+      for (const note of state.notes) { const x = note.lane * 240 + 120; ctx.beginPath(); ctx.arc(x, note.y, 19, 0, Math.PI * 2); ctx.fillStyle = colors[note.lane]; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
+    }
+    function loop(time) { const dt = Math.min(.05, (time - state.last) / 1000 || 0); state.last = time; update(dt); draw(); requestAnimationFrame(loop); }
+    document.querySelector('#start').onclick = startGame; document.querySelector('#restart').onclick = startGame;
+    document.querySelector('#previous').onclick = () => { state.fighter = (state.fighter + fighters.length - 1) % fighters.length; updateFighter(); };
+    document.querySelector('#next').onclick = () => { state.fighter = (state.fighter + 1) % fighters.length; updateFighter(); };
+    document.addEventListener('keydown', event => { if (event.key === ' ' || event.key === 'Enter') { if (state.mode !== 'playing') startGame(); } else if (event.key === 'Escape' && state.mode === 'playing') { state.mode = 'menu'; menu.classList.remove('hidden'); hud.classList.add('hidden'); laneButtons.classList.add('hidden'); } else if (keys[event.key] !== undefined && state.mode === 'playing') hit(keys[event.key]); });
+    document.querySelectorAll('.lane-button').forEach(button => button.addEventListener('pointerdown', () => hit(Number(button.dataset.lane))));
+    updateFighter(); requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
