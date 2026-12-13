@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json, math, random, os, re
 import pygame
+from webcompat import IS_WEB, bundled_font_path
 from abc import ABC, abstractmethod as _am
 from bp import (
     BASE_W, BASE_H, BLACK, COLUMNS, DIFFICULTIES, FPS,
@@ -42,7 +43,7 @@ DIFF_COLS = {
 }
 
 pygame.init()
-pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=256)
+pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024 if IS_WEB else 256)
 
 
 class _BgCache:
@@ -66,7 +67,11 @@ _FC: dict[int, pygame.font.Font] = {}
 def px_font(size: int) -> pygame.font.Font:
     if size not in _FC:
         f = None
-        for name in ("couriernew", "lucidaconsole", "monospace"):
+        _bundled = bundled_font_path() if IS_WEB else None
+        if _bundled:
+            try: f = pygame.font.Font(_bundled, size)
+            except Exception: f = None
+        for name in (() if f else ("couriernew", "lucidaconsole", "monospace")):
             try: f = pygame.font.SysFont(name, size, bold=True); break
             except Exception: pass
         _FC[size] = f or pygame.font.Font(None, size)
@@ -191,10 +196,14 @@ def _diff_pattern(d, story=False, story_idx=0) -> str:
 
 class DisplayManager:
     def __init__(self) -> None:
-        self.fullscreen = True
-        info = pygame.display.Info()
-        self.screen = pygame.display.set_mode(
-            (info.current_w, info.current_h), pygame.FULLSCREEN)
+        self.fullscreen = not IS_WEB
+        if IS_WEB:
+            # The browser canvas is sized by the page; render at the base size.
+            self.screen = pygame.display.set_mode((BASE_W, BASE_H))
+        else:
+            info = pygame.display.Info()
+            self.screen = pygame.display.set_mode(
+                (info.current_w, info.current_h), pygame.FULLSCREEN)
         pygame.display.set_caption("BeatStrike")
         self._canvas = pygame.Surface((BASE_W, BASE_H))
         info = pygame.display.Info()
@@ -202,6 +211,8 @@ class DisplayManager:
             (info.current_w, info.current_h)).convert()
 
     def toggle_fullscreen(self) -> None:
+        if IS_WEB:
+            return
         self.fullscreen = not self.fullscreen
         if self.fullscreen:
             info = pygame.display.Info()
@@ -2512,8 +2523,13 @@ class ChartLibraryView(BaseView):
         return None
 
     def _import_external(self):
-        import tkinter as tk
-        from tkinter import filedialog
+        if IS_WEB:
+            return  # no native file dialog in the browser
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+        except ImportError:
+            return
         try:
             root = tk.Tk()
             root.withdraw()
@@ -3589,13 +3605,24 @@ class Game:
             self._tutorial_v=TutorialView(self.sound); self.state="tutorial"
 
 
+    def _frame(self)->None:
+        dt=self.clock.tick(FPS)/1000.0
+        self._handle_events()
+        self._update_with_dt(dt)
+        self._draw()
+        self.display.flip()
+
     def run(self)->None:
         while self._running:
-            dt=self.clock.tick(FPS)/1000.0
-            self._handle_events()
-            self._update_with_dt(dt)
-            self._draw()
-            self.display.flip()
+            self._frame()
+        pygame.quit()
+
+    async def run_async(self)->None:
+        """Same loop as run(), but yields to the browser every frame (pygbag)."""
+        import asyncio
+        while self._running:
+            self._frame()
+            await asyncio.sleep(0)
         pygame.quit()
 
 
@@ -3650,16 +3677,13 @@ class Game:
             enemy = Enemy(name=lv["enemy"], difficulty=lv["diff"],
                           pattern_style=_per_level_strategy)
             audio=self.profile.story_audio.get(str(story_idx),lv.get("audio_file",""))
-            import threading
-            _bpm_result = [120.0]
-
-            def _bpm_worker():
-                _bpm_result[0] = detect_bpm(audio, default=120.0)
-
-            t = threading.Thread(target=_bpm_worker, daemon=True)
-            t.start()
-            t.join(timeout=0.15)
-            song = Song(title=lv["name"], bpm=_bpm_result[0], audio_file=audio, difficulty=lv["diff"])
+            # BPM: prefer a value authored in dialogue.json; otherwise detect it
+            # (cached, and a cheap no-op without librosa/audio). Detecting in a
+            # background thread with a 150 ms wait made the result a race, and
+            # threads don't exist in the browser.
+            _bpm = lv.get("bpm") or (
+                120.0 if IS_WEB else detect_bpm(audio, default=120.0))
+            song = Song(title=lv["name"], bpm=float(_bpm), audio_file=audio, difficulty=lv["diff"])
             _scroll = getattr(self.profile, "scroll_speed", 6)
             song.chart.scroll_speed = round(_scroll * _spd_mult, 2)
             import bp as _bp_mod
@@ -3976,6 +4000,9 @@ class Game:
             if s == "play":
                 self._paused = not self._paused
                 self.music.pause() if self._paused else self.music.resume()
+                if self._level is not None:
+                    # keep the wall-clock song timer (audio-less levels) in step
+                    (self._level.sync.pause if self._paused else self._level.sync.resume)()
                 return
             if s in ("dialogue_pre", "dialogue_post"):
                 self._show_post_dialogue() if s == "dialogue_post" else self._go_to_results()
@@ -4178,7 +4205,9 @@ class Game:
                 p["life"] -= 1
 
     def _show_transition(self, label, color, duration_ms=680):
-        if duration_ms <= 0:
+        # This is a blocking animation loop; browsers can't run those because
+        # the page never gets control back to paint a frame.
+        if duration_ms <= 0 or IS_WEB:
             return
 
         surf = self.display.surf
@@ -4334,4 +4363,4 @@ class Game:
             self.clock.tick(FPS)
 
 if __name__ == "__main__":
-    Game().run()
+    Game().run()

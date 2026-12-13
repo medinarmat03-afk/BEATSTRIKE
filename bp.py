@@ -10,6 +10,8 @@ from abc import ABC, abstractmethod
 from typing import Callable, Any, Protocol, runtime_checkable
 from dataclasses import dataclass, field
 import sys
+from webcompat import IS_WEB, kv_load, kv_save
+from timing import SongClock
 GAME_DIR = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
 
 pygame.mixer.pre_init(44100, -16, 2, 512)
@@ -141,6 +143,12 @@ HIT_LINE_Y = 520
 NOTE_W, NOTE_H = 54, 54
 PERFECT_WINDOW = 30
 GOOD_WINDOW = 65
+# Hit windows in seconds, independent of scroll speed. Defined once so the
+# judge, the level and the cleanup cutoffs can't drift apart.
+PERFECT_S = PERFECT_WINDOW / 420.0   # 420.0 == PIXELS_PER_SEC
+GOOD_S = GOOD_WINDOW / 420.0
+# Levels with no audio end on their own after this long (see LevelState).
+NO_AUDIO_LEVEL_S = 90.0
 MISS_TOLERANCE_S = 0.50
 MAX_LANES = 8
 LANES = 6
@@ -834,8 +842,19 @@ class SyncManager:
         self.bump               = False
         self._music_start_wall  = -1.0
         self._music_started     = False
+        # True: song time comes from the mixer. False: from the wall clock,
+        # for levels with no audio (set by LevelState once it knows).
+        self.audio_driven       = True
+        self._clock             = SongClock()
+
+    def pause(self) -> None:
+        self._clock.pause()
+
+    def resume(self) -> None:
+        self._clock.resume()
 
     def notify_music_started(self) -> None:
+        self._clock.start()
         self._music_start_wall = pygame.time.get_ticks()
         self._music_started    = True
         self._prev_beat        = -1
@@ -847,6 +866,8 @@ class SyncManager:
         self.ms_per_beat = 60000.0 / self.bpm
 
     def get_ms(self) -> float:
+        if not self.audio_driven:
+            return self._clock.now() * 1000.0
         pos = pygame.mixer.music.get_pos()
         if pos >= 0:
             return float(pos)
@@ -863,6 +884,9 @@ class SyncManager:
     _OFFSET_PRECOMPUTED: float = 0.0
 
     def get_pos_s(self) -> float:
+        if not self.audio_driven:
+            raw = self._clock.now() + self._OFFSET_PRECOMPUTED
+            return raw if raw > 0.0 else 0.0
         pos = pygame.mixer.music.get_pos()
         raw = (pos / 1000.0 if pos >= 0 else 0.0) + self._OFFSET_PRECOMPUTED
         return raw if raw > 0.0 else 0.0
@@ -1035,9 +1059,16 @@ class SoundManager(BaseSoundManager):
         self._generated = False
 
     def _ensure_generated(self) -> None:
-        if not self._generated and _HAS_NUMPY:
+        if self._generated or not _HAS_NUMPY:
+            return
+        # Mark first so a failure (e.g. no mixer / no sndarray in the browser)
+        # degrades to silence once instead of raising on every note.
+        self._generated = True
+        try:
             self._gen_all()
-            self._generated = True
+        except Exception as e:
+            self._sounds.clear()
+            print(f"[Sound] synthesis unavailable, running silent: {e}")
 
     def play(self, name: str, lane: int = 0) -> None:
         self._ensure_generated()
@@ -1883,8 +1914,8 @@ class PracticeHealthBar(InfiniteHealthBar):
 class HitJudge:
 
     def __init__(self, scroll_speed: float) -> None:
-        self._sick_s = PERFECT_WINDOW / PIXELS_PER_SEC
-        self._good_s = GOOD_WINDOW / PIXELS_PER_SEC
+        self._sick_s = PERFECT_S
+        self._good_s = GOOD_S
 
     def judge(self, delta_s: float) -> "str | None":
         if delta_s <= self._sick_s:
@@ -2422,8 +2453,8 @@ class LevelState:
         cfg              = DIFFICULTIES.get(difficulty, DIFFICULTIES["Medium"])
 
         self._rolling:           "RollingNoteGenerator | None" = None
-        self._sick_s:            float = PERFECT_WINDOW / PIXELS_PER_SEC
-        self._good_s:            float = GOOD_WINDOW / PIXELS_PER_SEC
+        self._sick_s:            float = PERFECT_S
+        self._good_s:            float = GOOD_S
         self._columns:           dict  = _build_columns(6)
 
         self._grace_timer: float = 0.0
@@ -2461,6 +2492,15 @@ class LevelState:
                 self.health_bar.effective_miss_cost * self._story_miss_scale)
         if self.audio_file:
             self.music.load_file(self.audio_file)
+        # No usable audio -> run the song on the wall clock instead of the mixer.
+        self.sync.audio_driven = bool(self.audio_file and self.music.is_loaded)
+
+    def _song_active(self) -> bool:
+        """True while the song is "playing": mixer busy, or (for audio-less
+        levels) the wall clock running."""
+        if self.sync.audio_driven:
+            return pygame.mixer.music.get_busy()
+        return self._countdown_done and not self.done
 
     def _setup_chart(self, cfg: dict, num_lanes: int, kwargs: dict = None) -> None:
         if kwargs is None:
@@ -2757,7 +2797,7 @@ class LevelState:
 
         if self.training_mode:
             if self.audio_file and self.music.is_loaded:
-                if (not pygame.mixer.music.get_busy()
+                if (not self._song_active()
                         and not self._training_restarting
                         and (now - getattr(self, "_last_restart_s", -999.0))
                         >= _RESTART_COOLDOWN_S):
@@ -2767,7 +2807,7 @@ class LevelState:
             return
 
         if not self.custom_mode:
-            if not pygame.mixer.music.get_busy():
+            if not self._song_active():
                 self._silence_timer += 1.0 / FPS
                 if self._silence_timer >= self._END_GRACE_S and not self.done:
                     self.end()
@@ -2780,7 +2820,7 @@ class LevelState:
 
         if not (self._chart_master_notes
                 and self._chart_loop_span > 0
-                and pygame.mixer.music.get_busy()):
+                and self._song_active()):
             return
         if not self.training_mode and not self.custom_mode:
             return
@@ -2816,7 +2856,7 @@ class LevelState:
 
         if self._rolling is not None:
 
-            _music_playing = pygame.mixer.music.get_busy()
+            _music_playing = self._song_active()
             _allow_roll = (
                     self.training_mode
                     or self.custom_mode
@@ -2905,7 +2945,7 @@ class LevelState:
             self._enemy_defeated = True
 
 
-        music_busy = pygame.mixer.music.get_busy()
+        music_busy = self._song_active()
         if music_busy:
             self.health_bar.update_tick(dt)
 
@@ -2923,8 +2963,18 @@ class LevelState:
                 and not self.custom_mode
                 and not self.done
                 and self._song_duration_s > 0):
-            if (not pygame.mixer.music.get_busy()
+            if (not self._song_active()
                     and self._silence_timer >= self._END_GRACE_S):
+                self.end()
+                return
+
+        if not self.sync.audio_driven and not self.training_mode and not self.done:
+            if self.custom_mode:
+                _last = getattr(self, "_cached_last_ts", 0.0)
+                _finished = _last > 0 and now >= _last + self._END_GRACE_S
+            else:
+                _finished = self._enemy_defeated or now >= NO_AUDIO_LEVEL_S
+            if _finished:
                 self.end()
                 return
 
@@ -3201,8 +3251,7 @@ class Profile:
 
     def load(self) -> None:
         try:
-            with open(PROFILE_PATH, encoding="utf-8") as f:
-                d = json.load(f)
+            d = kv_load("profile", PROFILE_PATH)
             self.name           = d.get("name",           self.name)
             self.total_games    = d.get("total_games",    0)
             saved_hs = d.get("high_scores", {})
@@ -3239,29 +3288,31 @@ class Profile:
             print(f"[Profile] Load error ({type(e).__name__}): {e}  using defaults. - bp.py:2991")
 
     def save(self) -> None:
+        data = {
+            "name":               self.name,
+            "total_games":        self.total_games,
+            "high_scores":        self.high_scores,
+            "history":            self.history[-20:],
+            "story_progress":     self.story_progress,
+            "story_audio":        self.story_audio,
+            "settings":           self._settings,
+            "song_bests":         self.song_bests,
+            "song_stars":         self.song_stars,
+            "achievements":       self.achievements,
+            "tutorial_done":      self.tutorial_done,
+            "streak":             self.streak,
+            "volume":             getattr(self, "volume",        80),
+            "scroll_speed":       getattr(self, "scroll_speed",  6),
+            "note_speed":         getattr(self, "note_speed",    1.0),
+            "audio_offset_ms":    getattr(self, "audio_offset_ms", 0),
+            "lanes":              getattr(self, "lanes",          6),
+            "owned_upgrades":     list(self._owned_upgrades),
+            "coins":              self._coins,
+        }
         try:
-            with open(PROFILE_PATH, "w", encoding="utf-8") as f:
-                json.dump({
-                    "name":               self.name,
-                    "total_games":        self.total_games,
-                    "high_scores":        self.high_scores,
-                    "history":            self.history[-20:],
-                    "story_progress":     self.story_progress,
-                    "story_audio":        self.story_audio,
-                    "settings":           self._settings,
-                    "song_bests":         self.song_bests,
-                    "song_stars":         self.song_stars,
-                    "achievements":       self.achievements,
-                    "tutorial_done":      self.tutorial_done,
-                    "streak":             self.streak,
-                    "volume":             getattr(self, "volume",        80),
-                    "scroll_speed":       getattr(self, "scroll_speed",  6),
-                    "note_speed":         getattr(self, "note_speed",    1.0),
-                    "audio_offset_ms":    getattr(self, "audio_offset_ms", 0),
-                    "lanes":              getattr(self, "lanes",          6),
-                }, f, indent=2)
-        except OSError:
-            pass
+            kv_save("profile", data, PROFILE_PATH)
+        except Exception as e:  # OSError on disk, JS errors (quota) on web
+            print(f"[Profile] Save error ({type(e).__name__}): {e}")
 
     @property
     def owned_upgrades(self) -> list[str]:
@@ -3594,4 +3645,4 @@ __all__ = [
     "CHAR_ASSETS", "_make_rival_surface", "_RIVAL_COLORS",
     "AchievementRule", "_ACHIEVEMENT_RULES",
     "Updatable", "Drawable",
-]
+]
