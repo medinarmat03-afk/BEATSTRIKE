@@ -16,7 +16,7 @@ STAGE=web_stage
 rm -rf "$STAGE"
 mkdir -p "$STAGE/assets" "$STAGE/music" "$STAGE/charts"
 
-cp main.py fp.py bp.py character.py webcompat.py dialogue.json "$STAGE/"
+cp main.py fp.py bp.py character.py timing.py webcompat.py dialogue.json "$STAGE/"
 # Everything in assets/ except music and debug frames.
 for entry in assets/*; do
   case "$(basename "$entry")" in music|frame_debug) continue ;; esac
