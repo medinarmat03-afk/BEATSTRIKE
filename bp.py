@@ -10,10 +10,11 @@ from abc import ABC, abstractmethod
 from typing import Callable, Any, Protocol, runtime_checkable
 from dataclasses import dataclass, field
 import sys
-from webcompat import IS_WEB, kv_load, kv_save
+from webcompat import IS_WEB, kv_load, kv_save, ensure_mixer
 from timing import SongClock
 GAME_DIR = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
 
+ensure_mixer()
 pygame.mixer.pre_init(44100, -16, 2, 512)
 
 SR = 44100

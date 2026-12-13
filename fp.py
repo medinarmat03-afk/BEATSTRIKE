@@ -1,7 +1,7 @@
 from __future__ import annotations
 import json, math, random, os, re
 import pygame
-from webcompat import IS_WEB, bundled_font_path
+from webcompat import IS_WEB, bundled_font_path, ensure_mixer
 from abc import ABC, abstractmethod as _am
 from bp import (
     BASE_W, BASE_H, BLACK, COLUMNS, DIFFICULTIES, FPS,
@@ -42,8 +42,12 @@ DIFF_COLS = {
     "Insane": (220,  60, 220),
 }
 
+ensure_mixer()
 pygame.init()
-pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024 if IS_WEB else 256)
+try:
+    pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024 if IS_WEB else 256)
+except pygame.error as _e:  # no audio device / browser blocked it: run silent
+    print(f"[audio] mixer init failed, running silent: {_e}")
 
 
 class _BgCache:

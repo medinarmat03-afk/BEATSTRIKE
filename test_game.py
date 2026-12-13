@@ -135,5 +135,32 @@ class HitWindowTests(unittest.TestCase):
         self.assertIsNone(judge.judge(bp.GOOD_S + 0.01))
 
 
+class NoMixerTests(unittest.TestCase):
+    """Browser builds of pygame may lack pygame.mixer; the game must still run."""
+
+    def test_game_runs_without_pygame_mixer(self):
+        import subprocess, sys, textwrap
+        code = textwrap.dedent("""
+            import os, sys
+            os.environ["SDL_VIDEODRIVER"] = "dummy"
+            os.environ["SDL_AUDIODRIVER"] = "dummy"
+            import pygame
+            del pygame.mixer
+            sys.modules["pygame.mixer"] = None
+            import webcompat
+            assert webcompat.ensure_mixer() is False
+            import fp
+            g = fp.Game()
+            for _ in range(10):
+                g._frame()
+            print("NOMIXER-OK")
+        """)
+        out = subprocess.run([sys.executable, "-c", code],
+                             cwd=os.path.dirname(os.path.abspath(__file__)),
+                             capture_output=True, text=True, timeout=120,
+                             env={**os.environ, "PYTHONPATH": os.path.dirname(os.path.abspath(__file__))})
+        self.assertIn("NOMIXER-OK", out.stdout, out.stderr[-2000:])
+
+
 if __name__ == "__main__":
     unittest.main()

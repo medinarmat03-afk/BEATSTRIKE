@@ -66,3 +66,64 @@ def bundled_font_path() -> str | None:
         if os.path.isfile(path):
             return path
     return None
+
+
+def ensure_mixer() -> bool:
+    """Make sure ``pygame.mixer`` exists; return True if it is the real one.
+
+    Some browser builds of pygame don't expose ``pygame.mixer`` after a plain
+    ``import pygame`` (or have no audio at all). Rather than crashing at import
+    time, fall back to a silent stand-in that implements the few calls this game
+    makes. Levels then run on the wall-clock timer (see timing.py).
+    """
+    import pygame
+
+    if getattr(pygame, "mixer", None) is not None:
+        return True
+    try:
+        import pygame.mixer  # noqa: F401  (registers the submodule)
+        if getattr(pygame, "mixer", None) is not None:
+            return True
+    except Exception:
+        pass
+
+    import types
+
+    def _unavailable(*_a, **_k):
+        raise pygame.error("audio unavailable")
+
+    class _NullMusic:
+        load = staticmethod(_unavailable)
+
+        @staticmethod
+        def get_pos(): return -1
+        @staticmethod
+        def get_busy(): return False
+        @staticmethod
+        def get_volume(): return 1.0
+        @staticmethod
+        def play(*_a, **_k): pass
+        @staticmethod
+        def stop(*_a, **_k): pass
+        @staticmethod
+        def pause(*_a, **_k): pass
+        @staticmethod
+        def unpause(*_a, **_k): pass
+        @staticmethod
+        def fadeout(*_a, **_k): pass
+        @staticmethod
+        def unload(*_a, **_k): pass
+        @staticmethod
+        def set_volume(*_a, **_k): pass
+
+    mixer = types.ModuleType("pygame.mixer")
+    mixer.music = _NullMusic()
+    mixer.init = lambda *a, **k: None
+    mixer.pre_init = lambda *a, **k: None
+    mixer.quit = lambda *a, **k: None
+    mixer.get_init = lambda: None
+    mixer.Sound = _unavailable
+    mixer.NULL_MIXER = True
+    pygame.mixer = mixer
+    sys.modules["pygame.mixer"] = mixer
+    return False
