@@ -24,6 +24,9 @@ download pygbag's runtime, so run it on your own machine:
 ./build_web.sh           # build only -> web_stage/build/web (and web.zip)
 ```
 
+On Windows PowerShell use `.\build_web.ps1 -Serve` instead (if scripts are
+blocked: `powershell -ExecutionPolicy Bypass -File .\build_web.ps1 -Serve`).
+
 Upload `web_stage/build/web` to GitHub Pages, or `web_stage/build/web.zip` to
 itch.io (HTML5 project).
 
