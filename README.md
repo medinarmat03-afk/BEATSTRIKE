@@ -33,11 +33,16 @@ itch.io (HTML5 project).
 Notes for the browser build:
 
 - Progress is saved in the browser (localStorage) instead of a file.
-- No file pickers: the chart import and "pick a song from disk" features are
-  desktop-only.
-- **Music is not bundled.** `assets/music/` contains commercial recordings,
-  which should not be published. Levels without music run on a built-in timer
-  and still play. To ship music you have the rights to, put the files in
-  `web_music/` (`.ogg`, or `.mp3`/`.wav` if `ffmpeg` is installed) before
-  building.
+- **Songs come from your own device.** The web page can't scan your disk, so
+  on any song list (story "assign music" with `A`, Music Library, Training,
+  Chart Creator) press **`U`** to open your browser's file chooser, pick an
+  `.mp3`, `.ogg`, `.wav` or `.flac`, and the game copies it in and uses it.
+  Added songs live in the browser's temporary storage, so they are gone when
+  the page is reloaded. If a file won't play, convert it to `.ogg`.
+- Levels with no song still play, using a built-in timer.
+- Chart import (`I` in the chart library) is desktop-only.
+- Nothing from `assets/music/` is bundled: those are commercial recordings,
+  which shouldn't be published on a website. To ship music you have the rights
+  to, put `.ogg` files in `web_music/` before building (`.mp3`/`.wav` are
+  converted automatically if `ffmpeg` is installed).
 - Browsers only start audio after a click; pygbag's start screen handles that.

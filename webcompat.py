@@ -127,3 +127,123 @@ def ensure_mixer() -> bool:
     pygame.mixer = mixer
     sys.modules["pygame.mixer"] = mixer
     return False
+
+
+# --------------------------------------------------------------------------
+# Adding songs from the player's own device (browser build)
+# --------------------------------------------------------------------------
+# A web page can't scan the player's disk, so the browser build opens the
+# browser's own file chooser, reads the chosen file and saves a copy in the
+# game's virtual "music" folder, where the normal song lists pick it up.
+#
+# The JavaScript runs through pygbag's `platform.window`. It publishes its
+# progress on `window.bsPick`; Python polls that object once per frame so the
+# game never blocks.
+
+PICK_EXTS = (".mp3", ".ogg", ".wav", ".flac")
+
+_PICK_JS = r"""
+(function () {
+  var st = window.bsPick = { state: 'open', name: '', b64: '', err: '' };
+  var inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'audio/*,.mp3,.ogg,.wav,.flac';
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  function done() { if (inp.parentNode) inp.parentNode.removeChild(inp); }
+  inp.addEventListener('cancel', function () { st.state = 'cancel'; done(); });
+  inp.addEventListener('change', function () {
+    var f = inp.files && inp.files[0];
+    if (!f) { st.state = 'cancel'; done(); return; }
+    st.state = 'reading'; st.name = f.name;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var s = String(fr.result);
+      st.b64 = s.substring(s.indexOf(',') + 1);
+      st.state = 'ready'; done();
+    };
+    fr.onerror = function () { st.err = 'could not read that file'; st.state = 'error'; done(); };
+    fr.readAsDataURL(f);
+  });
+  inp.click();
+})();
+"""
+
+
+def _js_window():
+    """pygbag's handle on the browser's ``window`` (replaced in tests)."""
+    from platform import window  # type: ignore[attr-defined]
+    return window
+
+
+def _safe_audio_name(name: str) -> str:
+    """A file name that is safe to store: letters, digits, space and . _ -"""
+    import re
+    base = os.path.basename(name.replace("\\", "/"))
+    stem, ext = os.path.splitext(base)
+    stem = re.sub(r"[^\w .\-]", "", stem, flags=re.UNICODE).strip(" .") or "song"
+    return stem[:80] + ext.lower()
+
+
+def web_pick_audio_start() -> tuple[bool, str]:
+    """Open the browser's file chooser. Returns (started, message)."""
+    if not IS_WEB:
+        return False, "Adding songs from the device is for the browser version."
+    try:
+        _js_window().eval(_PICK_JS)
+        return True, "Choose a song file (.mp3 .ogg .wav .flac) ..."
+    except Exception as e:
+        return False, f"Can't open the file chooser here: {e}"
+
+
+def web_pick_audio_poll(dest_dir: str) -> tuple[str, str]:
+    """Check on a chooser started by web_pick_audio_start().
+
+    Returns (status, value):
+      ("idle", "")      nothing in progress
+      ("waiting", "")   chooser open or file still being read
+      ("ok", path)      the song was saved at ``path``
+      ("cancel", "")    the player closed the chooser
+      ("error", text)   something went wrong; ``text`` explains
+    """
+    import base64
+    try:
+        window = _js_window()
+        st = window.bsPick
+        if st is None:
+            return "idle", ""
+        state = str(st.state)
+    except Exception:
+        return "idle", ""
+
+    def _clear():
+        try:
+            window.eval("window.bsPick = null;")
+        except Exception:
+            pass
+
+    if state in ("open", "reading"):
+        return "waiting", ""
+    if state == "cancel":
+        _clear()
+        return "cancel", ""
+    if state == "error":
+        msg = str(st.err) or "could not read that file"
+        _clear()
+        return "error", msg
+    if state == "ready":
+        try:
+            name = _safe_audio_name(str(st.name))
+            if os.path.splitext(name)[1] not in PICK_EXTS:
+                return "error", "Pick an .mp3, .ogg, .wav or .flac file."
+            data = base64.b64decode(str(st.b64))
+            os.makedirs(dest_dir, exist_ok=True)
+            path = os.path.join(dest_dir, name)
+            with open(path, "wb") as f:
+                f.write(data)
+            return "ok", path
+        except Exception as e:
+            return "error", f"Couldn't save the song: {e}"
+        finally:
+            _clear()
+    return "waiting", ""

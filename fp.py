@@ -1,7 +1,8 @@
 from __future__ import annotations
 import json, math, random, os, re
 import pygame
-from webcompat import IS_WEB, bundled_font_path, ensure_mixer
+from webcompat import (IS_WEB, bundled_font_path, ensure_mixer,
+                       web_pick_audio_start, web_pick_audio_poll)
 from abc import ABC, abstractmethod as _am
 from bp import (
     BASE_W, BASE_H, BLACK, COLUMNS, DIFFICULTIES, FPS,
@@ -384,6 +385,25 @@ class BaseView(ABC):
         self._on_update(dt)
 
     def _on_update(self, dt: float) -> None: pass
+
+    # -- "add a song from this device" (browser build) ----------------------
+    def _web_add_song(self) -> str:
+        """Open the browser's file chooser. Returns a message for the status line."""
+        ok, msg = web_pick_audio_start()
+        self._web_adding = ok
+        return msg
+
+    def _web_poll_song(self):
+        """Call every frame. Returns None while nothing has happened, else
+        (status, value) where status is "ok" (value = saved path), "cancel"
+        or "error" (value = message)."""
+        if not getattr(self, "_web_adding", False):
+            return None
+        status, value = web_pick_audio_poll(MUSIC_DIR)
+        if status in ("waiting",):
+            return None
+        self._web_adding = False
+        return None if status == "idle" else (status, value)
 
     @_am
     def draw(self, surf: pygame.Surface) -> None: pass
@@ -1718,21 +1738,59 @@ class DialogueScreen:
 
         CH_W = CH_H = 240
 
-        def _prescale(frames, mw, mh, flip=False):
-            out = []
-            for sp in frames:
-                sw2, sh2 = sp.get_width(), sp.get_height()
-                sc = min(mw / max(sw2, 1), mh / max(sh2, 1))
-                sw2, sh2 = max(1, int(sw2 * sc)), max(1, int(sh2 * sc))
-                s = pygame.transform.smoothscale(sp, (sw2, sh2))
-                if flip: s = pygame.transform.flip(s, True, False)
-                out.append(s)
-            return out
+        def _prepare(idle, pose, flip):
+            """Scale and align a character's frames so the head stays put.
 
-        self._pl_idle = _prescale(self._pl_idle, CH_W, CH_H, False)
-        self._pl_pose = _prescale(self._pl_pose, CH_W, CH_H, False)
-        self._en_idle = _prescale(self._en_idle, CH_W, CH_H, True)
-        self._en_pose = _prescale(self._en_pose, CH_W, CH_H, True)
+            The sprite frames are tight crops, so their widths differ by a few
+            pixels (more when a prop such as a hand or book is in shot).
+            Scaling and centering every frame on its own outline made the body
+            slide left and right with each animation frame. Instead: one scale
+            for the whole character, and every frame is placed on a canvas of
+            the same size with the head (top half of the sprite) at the same x.
+            Fully transparent frames are dropped so the character can't blink
+            out of view.
+            """
+            def _opaque(frames):
+                return [f for f in frames if pygame.mask.from_surface(f).count() > 0]
+            idle, pose = _opaque(idle), _opaque(pose)
+            every = idle + pose
+            if not every:
+                return [], []
+            sc = min(min(CH_W / max(f.get_width(), 1), CH_H / max(f.get_height(), 1))
+                     for f in every)
+
+            def _scaled(frames):
+                out = []
+                for f in frames:
+                    w = max(1, int(f.get_width() * sc)); h = max(1, int(f.get_height() * sc))
+                    out.append(pygame.transform.smoothscale(f, (w, h)))
+                return out
+
+            def _head_x(sp):
+                """x of the head: centroid of the opaque pixels in the top half."""
+                top = sp.subsurface((0, 0, sp.get_width(), max(1, sp.get_height() // 2)))
+                m = pygame.mask.from_surface(top)
+                return m.centroid()[0] if m.count() else sp.get_width() // 2
+
+            idle_s, pose_s = _scaled(idle), _scaled(pose)
+            anchors = {id(sp): _head_x(sp) for sp in idle_s + pose_s}
+            half = max(max(anchors[id(sp)], sp.get_width() - anchors[id(sp)])
+                       for sp in idle_s + pose_s)
+            cw = max(CH_W, int(half) * 2 + 2)
+
+            def _canvas(frames):
+                out = []
+                for sp in frames:
+                    c = pygame.Surface((cw, CH_H), pygame.SRCALPHA)
+                    c.blit(sp, (cw // 2 - int(anchors[id(sp)]), CH_H - sp.get_height()))
+                    if flip: c = pygame.transform.flip(c, True, False)
+                    out.append(c)
+                return out
+
+            return _canvas(idle_s), _canvas(pose_s)
+
+        self._pl_idle, self._pl_pose = _prepare(self._pl_idle, self._pl_pose, False)
+        self._en_idle, self._en_pose = _prepare(self._en_idle, self._en_pose, True)
     @property
     def done(self): return self._dlg.done
 
@@ -1941,7 +1999,8 @@ def draw_picker_overlay(surf, title, files, pick_idx, pick_scroll, preview_path,
     pygame.draw.rect(surf, (200, 140, 30), (ppx - 4, ppy - 4, pw + 8, ph + 8), 4)
     px(surf, title, 16, (200, 140, 30), BASE_W // 2, ppy + 8, center=True)
     if not files:
-        px(surf, "No audio files found.", 16, (160, 100, 50), BASE_W // 2, ppy + ph // 2, center=True)
+        px(surf, "No songs yet. Press U to add one from your device." if IS_WEB
+           else "No audio files found.", 16, (160, 100, 50), BASE_W // 2, ppy + ph // 2, center=True)
     else:
         vis = 14
         ry0 = ppy + 36
@@ -1961,7 +2020,7 @@ def draw_picker_overlay(surf, title, files, pick_idx, pick_scroll, preview_path,
         ss = px_font(13).render(status, False, (255, 200, 80))
         ss.set_alpha(min(255, status_t * 6))
         surf.blit(ss, (BASE_W // 2 - ss.get_width() // 2, ppy + ph - 38))
-    px(surf, "UP/DOWN  ENTER=assign  P=preview  X=clear  ESC=cancel", 13, (100, 80, 50),
+    px(surf, ("U=add song from device  " if IS_WEB else "") + "UP/DOWN  ENTER=assign  P=preview  X=clear  ESC=cancel", 13, (100, 80, 50),
        BASE_W // 2, ppy + ph - 20, center=True)
 
 def draw_load_picker_overlay(surf, title, charts, load_idx, load_scroll, status="", status_t=0):
@@ -2292,6 +2351,8 @@ class StorySelectView(BaseView):
                 except pygame.error as e: self._pick_status=str(e); self._pick_status_t=160
             elif key==pygame.K_x:
                 self._profile.set_story_audio(self.selected,""); self._close_picker()
+            elif key==pygame.K_u and IS_WEB:
+                self._pick_status=self._web_add_song(); self._pick_status_t=400
             elif key in (pygame.K_ESCAPE,pygame.K_BACKSPACE): self._close_picker()
             return None
         unlocked=self._profile.story_progress
@@ -2329,6 +2390,16 @@ class StorySelectView(BaseView):
 
     def _on_update(self,dt):
         if self._pick_status_t>0: self._pick_status_t-=1
+        got=self._web_poll_song()
+        if got:
+            status,value=got
+            if status=="ok":
+                self._pick_files=_scan_audio_files()
+                if value in self._pick_files: self._pick_idx=self._pick_files.index(value)
+                else: self._pick_files.append(value); self._pick_idx=len(self._pick_files)-1
+                self._picker_clamp(); self._picker_assign()
+            else:
+                self._pick_status=value or "No file chosen."; self._pick_status_t=240
 
     def draw(self, surf):
         self._draw_gradient_bg(surf)
@@ -2878,6 +2949,8 @@ class ChartCreatorView(BaseView):
                     self._set_status(str(e), 180)
             elif key == pygame.K_x:
                 pygame.mixer.music.stop(); self._pick_preview = None; self._audio_file = ""; self._picking = False; self._modified = True
+            elif key == pygame.K_u and IS_WEB:
+                self._set_status(self._web_add_song(), 400)
             elif key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                 pygame.mixer.music.stop(); self._picking = False
             return None
@@ -2930,6 +3003,14 @@ class ChartCreatorView(BaseView):
 
     def _on_update(self,dt):
         if self._status_t>0: self._status_t-=1
+        got=self._web_poll_song()
+        if got:
+            status,value=got
+            if status=="ok" and self._picking:
+                self._audio_file=value; self._picking=False; self._modified=True
+                self._set_status(f"Music: {os.path.basename(value)}",200); self._sound.play("blip")
+            elif status!="cancel":
+                self._set_status(value or "No file chosen.",240)
 
     def draw(self,surf):
         if self._bg_surf: surf.blit(self._bg_surf,(0,0))
@@ -3162,6 +3243,7 @@ class MusicLibraryView(BaseView):
         elif key in (pygame.K_DOWN,pygame.K_s): self._sel=min(len(self._files)-1,self._sel+1); self._clamp(); self._sound.play("blip")
         elif key==pygame.K_RETURN: self._play()
         elif key==pygame.K_r: self.refresh()
+        elif key==pygame.K_u and IS_WEB: self._status=self._web_add_song(); self._status_t=400
         elif key==pygame.K_x: self._music.stop(); self._preview=None; self._status="Stopped."; self._status_t=80
         elif key in (pygame.K_ESCAPE,pygame.K_BACKSPACE): self._music.stop(); return "back"
         return None
@@ -3173,11 +3255,20 @@ class MusicLibraryView(BaseView):
 
     def _on_update(self,dt):
         if self._status_t>0: self._status_t-=1
+        got=self._web_poll_song()
+        if got:
+            status,value=got
+            if status=="ok":
+                self.refresh()
+                if value in self._files: self._sel=self._files.index(value); self._clamp()
+                self._status=f"Added: {os.path.basename(value)}  (ENTER to play)"; self._status_t=240
+            elif status!="cancel":
+                self._status=value or "No file chosen."; self._status_t=240
 
     def draw(self,surf):
         surf.fill((8,5,18)); self._draw_header(surf,"MUSIC LIBRARY",UI_ACCENT_LITE)
         if not self._files:
-            px(surf,"No audio files found.",15,(130,100,80),BASE_W//2,BASE_H//2,center=True)
+            px(surf,"No songs yet. Press U to add one from your device." if IS_WEB else "No audio files found.",15,(130,100,80),BASE_W//2,BASE_H//2,center=True)
         else:
             rh=36; ly=72; vis=14
             for vi in range(vis):
@@ -3196,7 +3287,7 @@ class MusicLibraryView(BaseView):
                     pygame.draw.rect(surf,PUP_MAROON,(40,ry,6,rh-4))
                 px(surf,("♪ " if path==self._preview else "  ")+name[:60],15,UI_ACCENT_LITE if is_sel else (180,170,200),56,ry+8)
         self._draw_status(surf,self._status,self._status_t,UI_ACCENT_LITE)
-        self._draw_footer(surf,"↑↓ select    ENTER play    X stop    R refresh    ESC back",(60,50,100))
+        self._draw_footer(surf,("U add song from device    " if IS_WEB else "")+"↑↓ select    ENTER play    X stop    R refresh    ESC back",(60,50,100))
 
 class SettingsView(BaseView):
     OPTIONS = [("Fullscreen", "fullscreen", "toggle"), ("Master Volume", "volume", "slider"),
@@ -3397,6 +3488,7 @@ class PrePlayView(BaseView):
                 except pygame.error: pass
         elif key==pygame.K_s: pygame.mixer.music.stop(); self._preview=None
         elif key==pygame.K_r: self._refresh(); self._status="Refreshed."; self._status_t=120
+        elif key==pygame.K_u and IS_WEB: self._status=self._web_add_song(); self._status_t=400
         elif key in (pygame.K_ESCAPE,pygame.K_BACKSPACE): pygame.mixer.music.stop(); return "back"
         return None
 
@@ -3419,6 +3511,15 @@ class PrePlayView(BaseView):
 
     def _on_update(self,dt):
         if self._status_t>0: self._status_t-=1
+        got=self._web_poll_song()
+        if got:
+            status,value=got
+            if status=="ok":
+                self._refresh()
+                if value in self._files: self._sel=self._files.index(value); self._clamp()
+                self._status=f"Added: {os.path.basename(value)}  (ENTER to use)"; self._status_t=240
+            elif status!="cancel":
+                self._status=value or "No file chosen."; self._status_t=240
 
     def draw(self,surf):
         bg = _BG.get("training")
@@ -3471,7 +3572,7 @@ class PrePlayView(BaseView):
                 icon="► " if path==self._preview else ("✔ " if path==self.imported_path else "  ")
                 px(surf,icon+name,13,PUP_GOLD if is_sel else PUP_CREAM,60,ry+7)
         self._draw_status(surf,self._status,self._status_t,PUP_GOLD)
-        self._draw_footer(surf,"↑↓ select    ENTER import    P preview    S stop    SPACE skip & play    ESC back",(100,80,20))
+        self._draw_footer(surf,("U add song from device    " if IS_WEB else "")+"↑↓ select    ENTER import    P preview    S stop    SPACE skip & play    ESC back",(100,80,20))
 
 class CreditsView(BaseView):
     TEAM = [
